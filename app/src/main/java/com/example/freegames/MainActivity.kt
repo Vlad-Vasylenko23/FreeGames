@@ -42,6 +42,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -49,22 +54,61 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             MaterialTheme {
-                GamesCatalogScreen()
+                FreeGamesApp()
             }
         }
     }
 }
 
 @Composable
-fun GamesCatalogScreen(
+fun FreeGamesApp(
     viewModel: GamesViewModel = viewModel()
+) {
+    val navController = rememberNavController()
+
+    NavHost(
+        navController = navController,
+        startDestination = "catalog"
+    ) {
+        composable(route = "catalog") {
+            GamesCatalogScreen(
+                viewModel = viewModel,
+                onItemClick = { gameId ->
+                    navController.navigate("details/$gameId")
+                }
+            )
+        }
+
+        composable(
+            route = "details/{gameId}",
+            arguments = listOf(
+                navArgument("gameId") { type = NavType.IntType }
+            )
+        ) { backStackEntry ->
+            val gameId = backStackEntry.arguments?.getInt("gameId") ?: -1
+            val game = viewModel.getGameById(gameId)
+
+            GameDetailsScreen(
+                game = game,
+                gameId = gameId,
+                onBackClick = { navController.popBackStack() }
+            )
+        }
+    }
+}
+
+@Composable
+fun GamesCatalogScreen(
+    viewModel: GamesViewModel,
+    onItemClick: (Int) -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
     GamesCatalogContent(
         uiState = uiState,
         onGenreSelected = viewModel::onGenreSelected,
-        onResetFilter = viewModel::onResetFilter
+        onResetFilter = viewModel::onResetFilter,
+        onItemClick = onItemClick
     )
 }
 
@@ -73,7 +117,8 @@ fun GamesCatalogScreen(
 fun GamesCatalogContent(
     uiState: GamesUiState,
     onGenreSelected: (String) -> Unit,
-    onResetFilter: () -> Unit
+    onResetFilter: () -> Unit,
+    onItemClick: (Int) -> Unit
 ) {
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -119,7 +164,10 @@ fun GamesCatalogContent(
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     uiState.filteredGames.forEach { game ->
-                        GameCard(game = game)
+                        GameCard(
+                            game = game,
+                            onClick = { onItemClick(game.id) }
+                        )
                     }
                     Spacer(modifier = Modifier.height(8.dp))
                 }
@@ -184,9 +232,11 @@ fun EmptyGamesState(
 @Composable
 fun GameCard(
     game: Game,
+    onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Card(
+        onClick = onClick,
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
         elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
@@ -268,7 +318,8 @@ fun GamesCatalogPreview() {
         GamesCatalogContent(
             uiState = GamesUiState(),
             onGenreSelected = {},
-            onResetFilter = {}
+            onResetFilter = {},
+            onItemClick = {}
         )
     }
 }

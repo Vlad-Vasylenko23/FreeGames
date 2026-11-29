@@ -35,4 +35,8 @@ class GamesViewModel : ViewModel() {
             currentState.copy(selectedGenre = "Усі")
         }
     }
+
+    fun getGameById(id: Int): Game? {
+        return _uiState.value.games.find { it.id == id }
+    }
 }
