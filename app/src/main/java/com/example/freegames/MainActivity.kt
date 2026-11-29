@@ -5,10 +5,12 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -16,9 +18,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -26,11 +30,16 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -41,7 +50,10 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             MaterialTheme {
-                GamesCatalogScreen(games = sampleGames)
+                GamesCatalogScreen(
+                    games = sampleGames,
+                    genres = gameGenres
+                )
             }
         }
     }
@@ -49,7 +61,18 @@ class MainActivity : ComponentActivity() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun GamesCatalogScreen(games: List<Game>) {
+fun GamesCatalogScreen(
+    games: List<Game>,
+    genres: List<String>
+) {
+    var selectedGenre by rememberSaveable { mutableStateOf("Усі") }
+
+    val filteredGames = if (selectedGenre == "Усі") {
+        games
+    } else {
+        games.filter { it.genre == selectedGenre }
+    }
+
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         topBar = {
@@ -71,13 +94,87 @@ fun GamesCatalogScreen(games: List<Game>) {
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            games.forEach { game ->
-                GameCard(game = game)
+            GenreFilterRow(
+                genres = genres,
+                selectedGenre = selectedGenre,
+                onGenreSelected = { selectedGenre = it },
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
+            )
+
+            if (filteredGames.isEmpty()) {
+                EmptyGamesState(
+                    selectedGenre = selectedGenre,
+                    onResetFilter = { selectedGenre = "Усі" },
+                    modifier = Modifier.fillMaxSize()
+                )
+            } else {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    filteredGames.forEach { game ->
+                        GameCard(game = game)
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                }
             }
+        }
+    }
+}
+
+@Composable
+fun GenreFilterRow(
+    genres: List<String>,
+    selectedGenre: String,
+    onGenreSelected: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        genres.forEach { genre ->
+            FilterChip(
+                selected = genre == selectedGenre,
+                onClick = { onGenreSelected(genre) },
+                label = { Text(text = genre) }
+            )
+        }
+    }
+}
+
+@Composable
+fun EmptyGamesState(
+    selectedGenre: String,
+    onResetFilter: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier.padding(32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Text(
+            text = "Нічого не знайдено",
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = "У жанрі «$selectedGenre» поки немає жодної гри.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center
+        )
+        Spacer(modifier = Modifier.height(16.dp))
+        Button(onClick = onResetFilter) {
+            Text(text = "Показати всі ігри")
         }
     }
 }
@@ -166,6 +263,9 @@ fun GameCard(
 @Composable
 fun GamesCatalogPreview() {
     MaterialTheme {
-        GamesCatalogScreen(games = sampleGames)
+        GamesCatalogScreen(
+            games = sampleGames,
+            genres = gameGenres
+        )
     }
 }

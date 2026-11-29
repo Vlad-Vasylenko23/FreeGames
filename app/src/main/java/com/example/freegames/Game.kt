@@ -14,6 +14,8 @@ data class Game(
     @DrawableRes val thumbnailRes: Int
 )
 
+val gameGenres = listOf("Усі", "Shooter", "Action RPG", "MMORPG", "MOBA", "Strategy")
+
 val sampleGames = listOf(
     Game(
         id = 1,
@@ -47,5 +49,38 @@ val sampleGames = listOf(
         publisher = "Riot Games",
         release_date = "2020-06-02",
         thumbnailRes = R.drawable.game_3
+    ),
+    Game(
+        id = 4,
+        title = "Lost Ark",
+        thumbnail = "https://www.freetogame.com/g/517/thumbnail.jpg",
+        short_description = "Масова багатокористувацька рольова гра з динамічною бойовою системою та рейдами.",
+        genre = "MMORPG",
+        platform = "PC (Windows)",
+        publisher = "Amazon Games",
+        release_date = "2022-02-11",
+        thumbnailRes = R.drawable.game_4
+    ),
+    Game(
+        id = 5,
+        title = "Dota 2",
+        thumbnail = "https://www.freetogame.com/g/229/thumbnail.jpg",
+        short_description = "Командна змагальна MOBA-арена 5 на 5 із понад сотнею унікальних героїв.",
+        genre = "MOBA",
+        platform = "PC (Windows)",
+        publisher = "Valve",
+        release_date = "2013-07-09",
+        thumbnailRes = R.drawable.game_5
+    ),
+    Game(
+        id = 6,
+        title = "Albion Online",
+        thumbnail = "https://www.freetogame.com/g/449/thumbnail.jpg",
+        short_description = "Кросплатформна пісочниця MMORPG з економікою, яку повністю формують гравці.",
+        genre = "MMORPG",
+        platform = "PC (Windows)",
+        publisher = "Sandbox Interactive",
+        release_date = "2017-07-17",
+        thumbnailRes = R.drawable.game_6
     )
 )
