@@ -30,10 +30,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
@@ -43,6 +41,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -50,29 +49,32 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             MaterialTheme {
-                GamesCatalogScreen(
-                    games = sampleGames,
-                    genres = gameGenres
-                )
+                GamesCatalogScreen()
             }
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GamesCatalogScreen(
-    games: List<Game>,
-    genres: List<String>
+    viewModel: GamesViewModel = viewModel()
 ) {
-    var selectedGenre by rememberSaveable { mutableStateOf("Усі") }
+    val uiState by viewModel.uiState.collectAsState()
 
-    val filteredGames = if (selectedGenre == "Усі") {
-        games
-    } else {
-        games.filter { it.genre == selectedGenre }
-    }
+    GamesCatalogContent(
+        uiState = uiState,
+        onGenreSelected = viewModel::onGenreSelected,
+        onResetFilter = viewModel::onResetFilter
+    )
+}
 
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun GamesCatalogContent(
+    uiState: GamesUiState,
+    onGenreSelected: (String) -> Unit,
+    onResetFilter: () -> Unit
+) {
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         topBar = {
@@ -96,16 +98,16 @@ fun GamesCatalogScreen(
                 .padding(innerPadding)
         ) {
             GenreFilterRow(
-                genres = genres,
-                selectedGenre = selectedGenre,
-                onGenreSelected = { selectedGenre = it },
+                genres = uiState.genres,
+                selectedGenre = uiState.selectedGenre,
+                onGenreSelected = onGenreSelected,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
             )
 
-            if (filteredGames.isEmpty()) {
+            if (uiState.filteredGames.isEmpty()) {
                 EmptyGamesState(
-                    selectedGenre = selectedGenre,
-                    onResetFilter = { selectedGenre = "Усі" },
+                    selectedGenre = uiState.selectedGenre,
+                    onResetFilter = onResetFilter,
                     modifier = Modifier.fillMaxSize()
                 )
             } else {
@@ -116,7 +118,7 @@ fun GamesCatalogScreen(
                         .padding(horizontal = 16.dp, vertical = 6.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    filteredGames.forEach { game ->
+                    uiState.filteredGames.forEach { game ->
                         GameCard(game = game)
                     }
                     Spacer(modifier = Modifier.height(8.dp))
@@ -263,9 +265,10 @@ fun GameCard(
 @Composable
 fun GamesCatalogPreview() {
     MaterialTheme {
-        GamesCatalogScreen(
-            games = sampleGames,
-            genres = gameGenres
+        GamesCatalogContent(
+            uiState = GamesUiState(),
+            onGenreSelected = {},
+            onResetFilter = {}
         )
     }
 }
