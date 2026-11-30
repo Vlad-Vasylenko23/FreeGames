@@ -18,11 +18,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -65,16 +69,22 @@ fun FreeGamesApp(
     viewModel: GamesViewModel = viewModel()
 ) {
     val navController = rememberNavController()
+    val uiState by viewModel.uiState.collectAsState()
 
     NavHost(
         navController = navController,
         startDestination = "catalog"
     ) {
         composable(route = "catalog") {
-            GamesCatalogScreen(
-                viewModel = viewModel,
+            GamesCatalogContent(
+                uiState = uiState,
+                onGenreSelected = viewModel::onGenreSelected,
+                onResetFilter = viewModel::onResetFilter,
                 onItemClick = { gameId ->
                     navController.navigate("details/$gameId")
+                },
+                onSettingsClick = {
+                    navController.navigate("settings")
                 }
             )
         }
@@ -94,22 +104,15 @@ fun FreeGamesApp(
                 onBackClick = { navController.popBackStack() }
             )
         }
+
+        composable(route = "settings") {
+            SettingsScreen(
+                selectedPlatform = uiState.defaultPlatform,
+                onPlatformSelected = viewModel::onPlatformSelected,
+                onBackClick = { navController.popBackStack() }
+            )
+        }
     }
-}
-
-@Composable
-fun GamesCatalogScreen(
-    viewModel: GamesViewModel,
-    onItemClick: (Int) -> Unit
-) {
-    val uiState by viewModel.uiState.collectAsState()
-
-    GamesCatalogContent(
-        uiState = uiState,
-        onGenreSelected = viewModel::onGenreSelected,
-        onResetFilter = viewModel::onResetFilter,
-        onItemClick = onItemClick
-    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -118,17 +121,32 @@ fun GamesCatalogContent(
     uiState: GamesUiState,
     onGenreSelected: (String) -> Unit,
     onResetFilter: () -> Unit,
-    onItemClick: (Int) -> Unit
+    onItemClick: (Int) -> Unit,
+    onSettingsClick: () -> Unit
 ) {
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         topBar = {
             TopAppBar(
                 title = {
-                    Text(
-                        text = "FreeGames",
-                        fontWeight = FontWeight.Bold
-                    )
+                    Column {
+                        Text(
+                            text = "FreeGames",
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = PlatformOption.label(uiState.defaultPlatform),
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                    }
+                },
+                actions = {
+                    IconButton(onClick = onSettingsClick) {
+                        Icon(
+                            imageVector = Icons.Default.Settings,
+                            contentDescription = "Налаштування"
+                        )
+                    }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.primaryContainer,
@@ -217,14 +235,14 @@ fun EmptyGamesState(
         )
         Spacer(modifier = Modifier.height(8.dp))
         Text(
-            text = "У жанрі «$selectedGenre» поки немає жодної гри.",
+            text = "Для обраної платформи та жанру «$selectedGenre» ігор не знайдено.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
         )
         Spacer(modifier = Modifier.height(16.dp))
         Button(onClick = onResetFilter) {
-            Text(text = "Показати всі ігри")
+            Text(text = "Скинути фільтр жанру")
         }
     }
 }
@@ -319,7 +337,8 @@ fun GamesCatalogPreview() {
             uiState = GamesUiState(),
             onGenreSelected = {},
             onResetFilter = {},
-            onItemClick = {}
+            onItemClick = {},
+            onSettingsClick = {}
         )
     }
 }
