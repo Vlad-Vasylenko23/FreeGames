@@ -62,7 +62,7 @@ class GamesViewModel(application: Application) : AndroidViewModel(application) {
                 )
                 _uiState.update {
                     it.copy(
-                        games = response.map { dto -> dto.toGame() },
+                        games = response.map { dto -> dto.toGame() }.distinctBy { it.id },
                         isLoading = false,
                         errorMessage = null
                     )
