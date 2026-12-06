@@ -33,7 +33,11 @@ data class GamesUiState(
     val errorMessage: String? = null,
     val selectedGame: Game? = null,
     val isDetailsLoading: Boolean = false,
-    val detailsErrorMessage: String? = null
+    val detailsErrorMessage: String? = null,
+    val favoriteIds: Set<Int> = emptySet(),
+    val favoriteGames: List<Game> = emptyList(),
+    val isFavoritesLoading: Boolean = false,
+    val favoritesErrorMessage: String? = null
 )
 
 class GamesViewModel(application: Application) : AndroidViewModel(application) {
@@ -45,7 +49,6 @@ class GamesViewModel(application: Application) : AndroidViewModel(application) {
     private val apiSemaphore = Semaphore(permits = 3)
     private val detailsCache = mutableMapOf<Int, Game>()
 
-    // Кеш поточного завантаженого каталогу для обраної пари (platform, genre)
     private var cachedCatalogKey: Pair<String, String>? = null
     private var cachedCatalogGames: List<Game> = emptyList()
 
@@ -55,6 +58,7 @@ class GamesViewModel(application: Application) : AndroidViewModel(application) {
     private var gamesJob: Job? = null
     private var detailsJob: Job? = null
     private var prefetchJob: Job? = null
+    private var favoritesJob: Job? = null
 
     init {
         viewModelScope.launch {
@@ -67,6 +71,17 @@ class GamesViewModel(application: Application) : AndroidViewModel(application) {
                     isRefresh = false,
                     debounceMs = 0L
                 )
+            }
+        }
+
+        viewModelScope.launch {
+            settingsRepository.favoriteIdsFlow.collect { savedIds ->
+                _uiState.update { state ->
+                    state.copy(
+                        favoriteIds = savedIds,
+                        favoriteGames = state.favoriteGames.filter { it.id in savedIds }
+                    )
+                }
             }
         }
     }
@@ -197,6 +212,73 @@ class GamesViewModel(application: Application) : AndroidViewModel(application) {
                 _uiState.update { state ->
                     state.copy(
                         games = state.games.map { game -> fetchedById[game.id] ?: game }
+                    )
+                }
+            }
+        }
+    }
+
+    fun onToggleFavorite(gameId: Int) {
+        viewModelScope.launch {
+            settingsRepository.toggleFavorite(gameId)
+        }
+    }
+
+    fun loadFavoriteGames() {
+        favoritesJob?.cancel()
+        val ids = _uiState.value.favoriteIds.toList()
+
+        if (ids.isEmpty()) {
+            _uiState.update {
+                it.copy(
+                    favoriteGames = emptyList(),
+                    isFavoritesLoading = false,
+                    favoritesErrorMessage = null
+                )
+            }
+            return
+        }
+
+        favoritesJob = viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    isFavoritesLoading = true,
+                    favoritesErrorMessage = null
+                )
+            }
+
+            var firstError: Throwable? = null
+            val loaded = supervisorScope {
+                ids.map { id ->
+                    async {
+                        apiSemaphore.withPermit {
+                            try {
+                                api.getGameDetails(id).toGame().also { detailsCache[it.id] = it }
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                if (firstError == null) firstError = e
+                                null
+                            }
+                        }
+                    }
+                }.awaitAll().filterNotNull()
+            }
+
+            if (loaded.isEmpty() && firstError != null) {
+                _uiState.update {
+                    it.copy(
+                        favoriteGames = emptyList(),
+                        isFavoritesLoading = false,
+                        favoritesErrorMessage = mapErrorToMessage(firstError!!)
+                    )
+                }
+            } else {
+                _uiState.update {
+                    it.copy(
+                        favoriteGames = loaded,
+                        isFavoritesLoading = false,
+                        favoritesErrorMessage = null
                     )
                 }
             }

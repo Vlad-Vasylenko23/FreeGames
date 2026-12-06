@@ -23,6 +23,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
@@ -32,6 +34,8 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -74,6 +78,20 @@ fun FreeGamesApp(
     val uiState by viewModel.uiState.collectAsState()
     val catalogListState = rememberLazyListState()
 
+    val openCatalog: () -> Unit = {
+        navController.navigate("catalog") {
+            popUpTo("catalog") { inclusive = false }
+            launchSingleTop = true
+        }
+    }
+
+    val openFavorites: () -> Unit = {
+        navController.navigate("favorites") {
+            popUpTo("catalog") { inclusive = false }
+            launchSingleTop = true
+        }
+    }
+
     NavHost(
         navController = navController,
         startDestination = "catalog"
@@ -88,9 +106,33 @@ fun FreeGamesApp(
                 onResetFilter = viewModel::onResetFilter,
                 onRetry = viewModel::onRetry,
                 onRefresh = viewModel::onRefresh,
+                onFavoriteClick = viewModel::onToggleFavorite,
                 onItemClick = { gameId ->
                     navController.navigate("details/$gameId")
                 },
+                onFavoritesClick = openFavorites,
+                onSettingsClick = {
+                    navController.navigate("settings")
+                }
+            )
+        }
+
+        composable(route = "favorites") {
+            LaunchedEffect(Unit) {
+                viewModel.loadFavoriteGames()
+            }
+
+            FavoritesScreen(
+                favoriteGames = uiState.favoriteGames,
+                favoriteIds = uiState.favoriteIds,
+                isLoading = uiState.isFavoritesLoading,
+                errorMessage = uiState.favoritesErrorMessage,
+                onRetry = viewModel::loadFavoriteGames,
+                onFavoriteClick = viewModel::onToggleFavorite,
+                onItemClick = { gameId ->
+                    navController.navigate("details/$gameId")
+                },
+                onOpenCatalog = openCatalog,
                 onSettingsClick = {
                     navController.navigate("settings")
                 }
@@ -114,6 +156,8 @@ fun FreeGamesApp(
                 gameId = gameId,
                 isLoading = uiState.isDetailsLoading,
                 errorMessage = uiState.detailsErrorMessage,
+                isFavorite = gameId in uiState.favoriteIds,
+                onFavoriteClick = { viewModel.onToggleFavorite(gameId) },
                 onRetryClick = { viewModel.loadGameDetails(gameId) },
                 onBackClick = { navController.popBackStack() }
             )
@@ -129,6 +173,42 @@ fun FreeGamesApp(
     }
 }
 
+@Composable
+fun AppBottomNavigationBar(
+    currentRoute: String,
+    favoritesCount: Int,
+    onNavigateCatalog: () -> Unit,
+    onNavigateFavorites: () -> Unit
+) {
+    NavigationBar {
+        NavigationBarItem(
+            selected = currentRoute == "catalog",
+            onClick = onNavigateCatalog,
+            icon = {
+                Icon(
+                    imageVector = Icons.Default.Home,
+                    contentDescription = "Каталог"
+                )
+            },
+            label = { Text(text = "Каталог") }
+        )
+        NavigationBarItem(
+            selected = currentRoute == "favorites",
+            onClick = onNavigateFavorites,
+            icon = {
+                Icon(
+                    imageVector = Icons.Default.Favorite,
+                    contentDescription = "Обране"
+                )
+            },
+            label = {
+                val title = if (favoritesCount > 0) "Обране ($favoritesCount)" else "Обране"
+                Text(text = title)
+            }
+        )
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GamesCatalogContent(
@@ -140,7 +220,9 @@ fun GamesCatalogContent(
     onResetFilter: () -> Unit,
     onRetry: () -> Unit,
     onRefresh: () -> Unit,
+    onFavoriteClick: (Int) -> Unit,
     onItemClick: (Int) -> Unit,
+    onFavoritesClick: () -> Unit,
     onSettingsClick: () -> Unit
 ) {
     Scaffold(
@@ -160,6 +242,12 @@ fun GamesCatalogContent(
                     }
                 },
                 actions = {
+                    IconButton(onClick = onFavoritesClick) {
+                        Icon(
+                            imageVector = Icons.Default.Favorite,
+                            contentDescription = "Обране"
+                        )
+                    }
                     IconButton(onClick = onSettingsClick) {
                         Icon(
                             imageVector = Icons.Default.Settings,
@@ -171,6 +259,14 @@ fun GamesCatalogContent(
                     containerColor = MaterialTheme.colorScheme.primaryContainer,
                     titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer
                 )
+            )
+        },
+        bottomBar = {
+            AppBottomNavigationBar(
+                currentRoute = "catalog",
+                favoritesCount = uiState.favoriteIds.size,
+                onNavigateCatalog = {},
+                onNavigateFavorites = onFavoritesClick
             )
         }
     ) { innerPadding ->
@@ -260,6 +356,8 @@ fun GamesCatalogContent(
                             ) { game ->
                                 GameCard(
                                     game = game,
+                                    isFavorite = game.id in uiState.favoriteIds,
+                                    onFavoriteClick = { onFavoriteClick(game.id) },
                                     onClick = { onItemClick(game.id) }
                                 )
                             }

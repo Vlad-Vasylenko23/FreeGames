@@ -5,7 +5,6 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,6 +19,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -56,6 +57,8 @@ fun GameDetailsScreen(
     gameId: Int,
     isLoading: Boolean,
     errorMessage: String?,
+    isFavorite: Boolean,
+    onFavoriteClick: () -> Unit,
     onRetryClick: () -> Unit,
     onBackClick: () -> Unit
 ) {
@@ -94,6 +97,29 @@ fun GameDetailsScreen(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "Назад"
                         )
+                    }
+                },
+                actions = {
+                    if (game != null) {
+                        IconButton(onClick = onFavoriteClick) {
+                            Icon(
+                                imageVector = if (isFavorite) {
+                                    Icons.Default.Favorite
+                                } else {
+                                    Icons.Default.FavoriteBorder
+                                },
+                                contentDescription = if (isFavorite) {
+                                    "Прибрати з обраного"
+                                } else {
+                                    "Додати в обране"
+                                },
+                                tint = if (isFavorite) {
+                                    MaterialTheme.colorScheme.error
+                                } else {
+                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                }
+                            )
+                        }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -152,7 +178,6 @@ fun GameDetailsScreen(
                             .height(210.dp)
                             .clip(RoundedCornerShape(16.dp))
                     )
-
 
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
