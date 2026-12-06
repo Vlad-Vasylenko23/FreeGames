@@ -6,12 +6,11 @@
 
 | Екран 1 | Екран 2 | Екран 3 |
 | :---: | :---: | :---: |
-| [docs/screenshots/photo_2026-12-06_17-33-03.jpg] | [docs/screenshots/photo_2026-12-06_17-33-50.jpg] | [docs/screenshots/photo_2026-12-06_17-33-58.jpg] |
+| <img src="docs/screenshots/photo_2026-12-06_17-33-03.jpg" width="220" /> | <img src="docs/screenshots/photo_2026-12-06_17-33-50.jpg" width="220" /> | <img src="docs/screenshots/photo_2026-12-06_17-33-58.jpg" width="220" /> |
 
 | Екран 4 | Екран 5 | Екран 6 |
 | :---: | :---: | :---: |
-| [docs/screenshots/photo_2026-12-06_17-34-03.jpg] | [docs/screenshots/photo_2026-12-06_17-34-08.jpg] | [docs/screenshots/photo_2026-12-06_17-34-14.jpg] |
-
+| <img src="docs/screenshots/photo_2026-12-06_17-34-03.jpg" width="220" /> | <img src="docs/screenshots/photo_2026-12-06_17-34-08.jpg" width="220" /> | <img src="docs/screenshots/photo_2026-12-06_17-34-14.jpg" width="220" /> |
 ## Функціонал
 - Каталог ігор із [FreeToGame API](https://www.freetogame.com/api-doc) (без API-ключа, ліміт до 10 запитів/сек).
 - Фільтрація за жанром та платформою за замовчуванням (`all`, `pc`, `browser`).
