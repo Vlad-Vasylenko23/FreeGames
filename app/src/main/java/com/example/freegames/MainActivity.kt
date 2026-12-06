@@ -57,19 +57,21 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import com.example.freegames.ui.theme.FreeGamesTheme
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
+        installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            MaterialTheme {
+            FreeGamesTheme {
                 FreeGamesApp()
             }
         }
     }
 }
-
 @Composable
 fun FreeGamesApp(
     viewModel: GamesViewModel = viewModel()
