@@ -48,10 +48,22 @@ private fun String?.orFallback(fallback: String = "Не вказано"): String
     return if (trimmed.isNullOrEmpty() || trimmed == "?") fallback else trimmed
 }
 
+private fun String?.normalizeImageUrl(): String {
+    val trimmed = this?.trim().orEmpty()
+    if (trimmed.isEmpty()) return ""
+    return when {
+        trimmed.startsWith("https://", ignoreCase = true) -> trimmed
+        trimmed.startsWith("http://", ignoreCase = true) ->
+            "https://" + trimmed.removePrefix("http://").removePrefix("HTTP://")
+        trimmed.startsWith("//") -> "https:$trimmed"
+        else -> "https://www.freetogame.com/${trimmed.trimStart('/')}"
+    }
+}
+
 fun GameListItemDto.toGame(): Game = Game(
     id = id,
     title = title.orFallback("Без назви"),
-    thumbnail = thumbnail.orEmpty(),
+    thumbnail = thumbnail.normalizeImageUrl(),
     shortDescription = shortDescription.orFallback("Опис відсутній"),
     description = shortDescription.orFallback("Опис відсутній"),
     genre = genre.orFallback("Інше"),
@@ -66,7 +78,7 @@ fun GameListItemDto.toGame(): Game = Game(
 fun GameDetailsDto.toGame(): Game = Game(
     id = id,
     title = title.orFallback("Без назви"),
-    thumbnail = thumbnail.orEmpty(),
+    thumbnail = thumbnail.normalizeImageUrl(),
     shortDescription = shortDescription.orFallback("Опис відсутній"),
     description = description.orFallback(shortDescription.orFallback("Опис відсутній")),
     genre = genre.orFallback("Інше"),

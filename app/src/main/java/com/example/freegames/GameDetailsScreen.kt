@@ -144,23 +144,15 @@ fun GameDetailsScreen(
                         .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    Box(
+                    GameCoverImage(
+                        imageUrl = game.thumbnail,
+                        title = game.title,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(160.dp)
+                            .height(210.dp)
                             .clip(RoundedCornerShape(16.dp))
-                            .background(MaterialTheme.colorScheme.surfaceVariant),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = game.title,
-                            style = MaterialTheme.typography.headlineSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.padding(16.dp)
-                        )
-                    }
+                    )
+
 
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),

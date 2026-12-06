@@ -33,6 +33,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -80,6 +81,7 @@ fun FreeGamesApp(
                 onGenreSelected = viewModel::onGenreSelected,
                 onResetFilter = viewModel::onResetFilter,
                 onRetry = viewModel::onRetry,
+                onRefresh = viewModel::onRefresh,
                 onItemClick = { gameId ->
                     navController.navigate("details/$gameId")
                 },
@@ -129,6 +131,7 @@ fun GamesCatalogContent(
     onGenreSelected: (String) -> Unit,
     onResetFilter: () -> Unit,
     onRetry: () -> Unit,
+    onRefresh: () -> Unit,
     onItemClick: (Int) -> Unit,
     onSettingsClick: () -> Unit
 ) {
@@ -185,7 +188,7 @@ fun GamesCatalogContent(
                     }
                 }
 
-                uiState.errorMessage != null -> {
+                uiState.errorMessage != null && uiState.games.isEmpty() -> {
                     ErrorGamesState(
                         message = uiState.errorMessage,
                         onRetry = onRetry,
@@ -202,28 +205,34 @@ fun GamesCatalogContent(
                 }
 
                 else -> {
-                    LazyColumn(
-                        state = listState,
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                    PullToRefreshBox(
+                        isRefreshing = uiState.isRefreshing,
+                        onRefresh = onRefresh,
+                        modifier = Modifier.fillMaxSize()
                     ) {
-                        item(key = "catalog_count") {
-                            Text(
-                                text = "Знайдено ігор: ${uiState.games.size}",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
+                        LazyColumn(
+                            state = listState,
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(16.dp)
+                        ) {
+                            item(key = "catalog_count") {
+                                Text(
+                                    text = "Знайдено ігор: ${uiState.games.size}",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
 
-                        items(
-                            items = uiState.games,
-                            key = { it.id }
-                        ) { game ->
-                            GameCard(
-                                game = game,
-                                onClick = { onItemClick(game.id) }
-                            )
+                            items(
+                                items = uiState.games,
+                                key = { it.id }
+                            ) { game ->
+                                GameCard(
+                                    game = game,
+                                    onClick = { onItemClick(game.id) }
+                                )
+                            }
                         }
                     }
                 }
