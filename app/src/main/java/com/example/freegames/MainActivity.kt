@@ -20,7 +20,10 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -29,6 +32,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -78,6 +82,8 @@ fun FreeGamesApp(
             GamesCatalogContent(
                 uiState = uiState,
                 listState = catalogListState,
+                onSearchQueryChanged = viewModel::onSearchQueryChanged,
+                onClearSearch = viewModel::onClearSearch,
                 onGenreSelected = viewModel::onGenreSelected,
                 onResetFilter = viewModel::onResetFilter,
                 onRetry = viewModel::onRetry,
@@ -128,6 +134,8 @@ fun FreeGamesApp(
 fun GamesCatalogContent(
     uiState: GamesUiState,
     listState: LazyListState,
+    onSearchQueryChanged: (String) -> Unit,
+    onClearSearch: () -> Unit,
     onGenreSelected: (String) -> Unit,
     onResetFilter: () -> Unit,
     onRetry: () -> Unit,
@@ -171,11 +179,20 @@ fun GamesCatalogContent(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
+            SearchGamesBar(
+                query = uiState.searchQuery,
+                onQueryChange = onSearchQueryChanged,
+                onClearClick = onClearSearch,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 16.dp, end = 16.dp, top = 12.dp)
+            )
+
             GenreFilterRow(
                 genres = uiState.genres,
                 selectedGenre = uiState.selectedGenre,
                 onGenreSelected = onGenreSelected,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
             )
 
             when {
@@ -192,6 +209,14 @@ fun GamesCatalogContent(
                     ErrorGamesState(
                         message = uiState.errorMessage,
                         onRetry = onRetry,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+
+                uiState.games.isEmpty() && uiState.appliedSearchQuery.isNotBlank() -> {
+                    EmptySearchState(
+                        query = uiState.appliedSearchQuery,
+                        onClearSearch = onClearSearch,
                         modifier = Modifier.fillMaxSize()
                     )
                 }
@@ -217,8 +242,13 @@ fun GamesCatalogContent(
                             verticalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
                             item(key = "catalog_count") {
+                                val countText = if (uiState.appliedSearchQuery.isNotBlank()) {
+                                    "За запитом «${uiState.appliedSearchQuery}» знайдено: ${uiState.games.size}"
+                                } else {
+                                    "Знайдено ігор: ${uiState.games.size}"
+                                }
                                 Text(
-                                    text = "Знайдено ігор: ${uiState.games.size}",
+                                    text = countText,
                                     style = MaterialTheme.typography.labelLarge,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -237,6 +267,70 @@ fun GamesCatalogContent(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+fun SearchGamesBar(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    onClearClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    OutlinedTextField(
+        value = query,
+        onValueChange = onQueryChange,
+        modifier = modifier,
+        placeholder = { Text(text = "Пошук ігор за назвою або видавцем...") },
+        leadingIcon = {
+            Icon(
+                imageVector = Icons.Default.Search,
+                contentDescription = "Пошук"
+            )
+        },
+        trailingIcon = {
+            if (query.isNotEmpty()) {
+                IconButton(onClick = onClearClick) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = "Очистити пошук"
+                    )
+                }
+            }
+        },
+        singleLine = true,
+        shape = RoundedCornerShape(14.dp)
+    )
+}
+
+@Composable
+fun EmptySearchState(
+    query: String,
+    onClearSearch: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier.padding(32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Text(
+            text = "За пошуком нічого не знайдено",
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = "За запитом «$query» ігор не знайдено. Спробуйте інше слово або очистіть пошук.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center
+        )
+        Spacer(modifier = Modifier.height(16.dp))
+        Button(onClick = onClearSearch) {
+            Text(text = "Очистити пошук")
         }
     }
 }

@@ -7,6 +7,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -25,6 +26,8 @@ data class GamesUiState(
     val genres: List<String> = gameGenres,
     val selectedGenre: String = "Усі",
     val defaultPlatform: String = PlatformOption.ALL,
+    val searchQuery: String = "",
+    val appliedSearchQuery: String = "",
     val isLoading: Boolean = true,
     val isRefreshing: Boolean = false,
     val errorMessage: String? = null,
@@ -42,6 +45,10 @@ class GamesViewModel(application: Application) : AndroidViewModel(application) {
     private val apiSemaphore = Semaphore(permits = 3)
     private val detailsCache = mutableMapOf<Int, Game>()
 
+    // Кеш поточного завантаженого каталогу для обраної пари (platform, genre)
+    private var cachedCatalogKey: Pair<String, String>? = null
+    private var cachedCatalogGames: List<Game> = emptyList()
+
     private val _uiState = MutableStateFlow(GamesUiState())
     val uiState: StateFlow<GamesUiState> = _uiState.asStateFlow()
 
@@ -56,16 +63,49 @@ class GamesViewModel(application: Application) : AndroidViewModel(application) {
                 loadGames(
                     platform = savedPlatform,
                     genre = _uiState.value.selectedGenre,
-                    isRefresh = false
+                    query = _uiState.value.searchQuery,
+                    isRefresh = false,
+                    debounceMs = 0L
                 )
             }
         }
     }
 
-    private fun loadGames(platform: String, genre: String, isRefresh: Boolean) {
+    private fun loadGames(
+        platform: String,
+        genre: String,
+        query: String,
+        isRefresh: Boolean,
+        debounceMs: Long
+    ) {
         gamesJob?.cancel()
         prefetchJob?.cancel()
+
         gamesJob = viewModelScope.launch {
+            if (debounceMs > 0L) {
+                delay(debounceMs)
+            }
+
+            val trimmedQuery = query.trim()
+            val catalogKey = platform to genre
+            val hasFreshCache = !isRefresh &&
+                    cachedCatalogKey == catalogKey &&
+                    cachedCatalogGames.isNotEmpty()
+
+            if (hasFreshCache) {
+                val result = filterByQuery(cachedCatalogGames, trimmedQuery)
+                _uiState.update {
+                    it.copy(
+                        games = result,
+                        appliedSearchQuery = trimmedQuery,
+                        isLoading = false,
+                        isRefreshing = false,
+                        errorMessage = null
+                    )
+                }
+                return@launch
+            }
+
             _uiState.update {
                 if (isRefresh) {
                     it.copy(isRefreshing = true, errorMessage = null)
@@ -73,6 +113,7 @@ class GamesViewModel(application: Application) : AndroidViewModel(application) {
                     it.copy(isLoading = true, errorMessage = null)
                 }
             }
+
             try {
                 val response = api.getGames(
                     platform = platform,
@@ -84,29 +125,44 @@ class GamesViewModel(application: Application) : AndroidViewModel(application) {
                     .distinctBy { it.id }
                     .map { game -> detailsCache[game.id] ?: game }
 
+                cachedCatalogKey = catalogKey
+                cachedCatalogGames = loadedGames
+
+                val result = filterByQuery(loadedGames, trimmedQuery)
+
                 _uiState.update {
                     it.copy(
-                        games = loadedGames,
+                        games = result,
+                        appliedSearchQuery = trimmedQuery,
                         isLoading = false,
                         isRefreshing = false,
                         errorMessage = null
                     )
                 }
 
-                // Одночасно довантажуємо деталі (системні вимоги) для перших 6 ігор
-                prefetchTopGameDetails(loadedGames.take(6))
+                prefetchTopGameDetails(result.take(6))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 _uiState.update {
                     it.copy(
                         games = if (isRefresh) it.games else emptyList(),
+                        appliedSearchQuery = trimmedQuery,
                         isLoading = false,
                         isRefreshing = false,
                         errorMessage = mapErrorToMessage(e)
                     )
                 }
             }
+        }
+    }
+
+    private fun filterByQuery(games: List<Game>, query: String): List<Game> {
+        if (query.isBlank()) return games
+        return games.filter { game ->
+            game.title.contains(query, ignoreCase = true) ||
+                    game.shortDescription.contains(query, ignoreCase = true) ||
+                    game.publisher.contains(query, ignoreCase = true)
         }
     }
 
@@ -137,6 +193,7 @@ class GamesViewModel(application: Application) : AndroidViewModel(application) {
             if (fetched.isNotEmpty()) {
                 fetched.forEach { detailsCache[it.id] = it }
                 val fetchedById = fetched.associateBy { it.id }
+                cachedCatalogGames = cachedCatalogGames.map { game -> fetchedById[game.id] ?: game }
                 _uiState.update { state ->
                     state.copy(
                         games = state.games.map { game -> fetchedById[game.id] ?: game }
@@ -146,12 +203,30 @@ class GamesViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun onSearchQueryChanged(query: String) {
+        _uiState.update { it.copy(searchQuery = query) }
+        val debounce = if (query.isBlank()) 0L else 350L
+        loadGames(
+            platform = _uiState.value.defaultPlatform,
+            genre = _uiState.value.selectedGenre,
+            query = query,
+            isRefresh = false,
+            debounceMs = debounce
+        )
+    }
+
+    fun onClearSearch() {
+        onSearchQueryChanged("")
+    }
+
     fun onGenreSelected(genre: String) {
         _uiState.update { it.copy(selectedGenre = genre) }
         loadGames(
             platform = _uiState.value.defaultPlatform,
             genre = genre,
-            isRefresh = false
+            query = _uiState.value.searchQuery,
+            isRefresh = false,
+            debounceMs = 0L
         )
     }
 
@@ -163,16 +238,21 @@ class GamesViewModel(application: Application) : AndroidViewModel(application) {
         loadGames(
             platform = _uiState.value.defaultPlatform,
             genre = _uiState.value.selectedGenre,
-            isRefresh = false
+            query = _uiState.value.searchQuery,
+            isRefresh = false,
+            debounceMs = 0L
         )
     }
 
     fun onRefresh() {
         detailsCache.clear()
+        cachedCatalogKey = null
         loadGames(
             platform = _uiState.value.defaultPlatform,
             genre = _uiState.value.selectedGenre,
-            isRefresh = true
+            query = _uiState.value.searchQuery,
+            isRefresh = true,
+            debounceMs = 0L
         )
     }
 
