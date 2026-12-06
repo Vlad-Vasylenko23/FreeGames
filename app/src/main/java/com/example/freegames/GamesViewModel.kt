@@ -10,6 +10,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.serialization.SerializationException
+import retrofit2.HttpException
+import java.io.IOException
+import java.net.SocketTimeoutException
 
 data class GamesUiState(
     val games: List<Game> = emptyList(),
@@ -17,8 +21,10 @@ data class GamesUiState(
     val selectedGenre: String = "Усі",
     val defaultPlatform: String = PlatformOption.ALL,
     val isLoading: Boolean = true,
+    val errorMessage: String? = null,
     val selectedGame: Game? = null,
-    val isDetailsLoading: Boolean = false
+    val isDetailsLoading: Boolean = false,
+    val detailsErrorMessage: String? = null
 )
 
 class GamesViewModel(application: Application) : AndroidViewModel(application) {
@@ -47,7 +53,7 @@ class GamesViewModel(application: Application) : AndroidViewModel(application) {
     private fun loadGames(platform: String, genre: String) {
         gamesJob?.cancel()
         gamesJob = viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true) }
+            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
             try {
                 val response = api.getGames(
                     platform = platform,
@@ -57,7 +63,8 @@ class GamesViewModel(application: Application) : AndroidViewModel(application) {
                 _uiState.update {
                     it.copy(
                         games = response.map { dto -> dto.toGame() },
-                        isLoading = false
+                        isLoading = false,
+                        errorMessage = null
                     )
                 }
             } catch (e: CancellationException) {
@@ -66,7 +73,8 @@ class GamesViewModel(application: Application) : AndroidViewModel(application) {
                 _uiState.update {
                     it.copy(
                         games = emptyList(),
-                        isLoading = false
+                        isLoading = false,
+                        errorMessage = mapErrorToMessage(e)
                     )
                 }
             }
@@ -85,6 +93,13 @@ class GamesViewModel(application: Application) : AndroidViewModel(application) {
         onGenreSelected("Усі")
     }
 
+    fun onRetry() {
+        loadGames(
+            platform = _uiState.value.defaultPlatform,
+            genre = _uiState.value.selectedGenre
+        )
+    }
+
     fun onPlatformSelected(platform: String) {
         viewModelScope.launch {
             settingsRepository.saveDefaultPlatform(platform)
@@ -94,26 +109,49 @@ class GamesViewModel(application: Application) : AndroidViewModel(application) {
     fun loadGameDetails(id: Int) {
         detailsJob?.cancel()
         detailsJob = viewModelScope.launch {
-            _uiState.update { it.copy(isDetailsLoading = true, selectedGame = null) }
+            _uiState.update {
+                it.copy(
+                    isDetailsLoading = true,
+                    selectedGame = null,
+                    detailsErrorMessage = null
+                )
+            }
             try {
                 val details = api.getGameDetails(id).toGame()
                 _uiState.update {
                     it.copy(
                         selectedGame = details,
-                        isDetailsLoading = false
+                        isDetailsLoading = false,
+                        detailsErrorMessage = null
                     )
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                val fallbackFromList = _uiState.value.games.find { it.id == id }
                 _uiState.update {
                     it.copy(
-                        selectedGame = fallbackFromList,
-                        isDetailsLoading = false
+                        selectedGame = null,
+                        isDetailsLoading = false,
+                        detailsErrorMessage = mapErrorToMessage(e)
                     )
                 }
             }
         }
+    }
+
+    private fun mapErrorToMessage(error: Throwable): String = when (error) {
+        is SocketTimeoutException ->
+            "Перевищено час очікування. Перевірте інтернет-з'єднання та спробуйте ще раз."
+        is IOException ->
+            "Немає підключення до інтернету. Перевірте мережу або вимкніть авіарежим."
+        is HttpException -> when (error.code()) {
+            in 500..599 -> "Сервер FreeToGame тимчасово недоступний (помилка ${error.code()}). Спробуйте пізніше."
+            429 -> "Забагато запитів до сервера. Зачекайте кілька секунд і спробуйте ще раз."
+            else -> "Помилка сервера (код ${error.code()}). Не вдалося отримати дані."
+        }
+        is SerializationException ->
+            "Відповідь сервера не відповідає очікуваному формату. Спробуйте пізніше."
+        else ->
+            "Не вдалося завантажити дані. Спробуйте ще раз."
     }
 }

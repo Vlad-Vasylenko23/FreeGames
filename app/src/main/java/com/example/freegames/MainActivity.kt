@@ -81,6 +81,7 @@ fun FreeGamesApp(
                 uiState = uiState,
                 onGenreSelected = viewModel::onGenreSelected,
                 onResetFilter = viewModel::onResetFilter,
+                onRetry = viewModel::onRetry,
                 onItemClick = { gameId ->
                     navController.navigate("details/$gameId")
                 },
@@ -106,6 +107,8 @@ fun FreeGamesApp(
                 game = uiState.selectedGame,
                 gameId = gameId,
                 isLoading = uiState.isDetailsLoading,
+                errorMessage = uiState.detailsErrorMessage,
+                onRetryClick = { viewModel.loadGameDetails(gameId) },
                 onBackClick = { navController.popBackStack() }
             )
         }
@@ -126,6 +129,7 @@ fun GamesCatalogContent(
     uiState: GamesUiState,
     onGenreSelected: (String) -> Unit,
     onResetFilter: () -> Unit,
+    onRetry: () -> Unit,
     onItemClick: (Int) -> Unit,
     onSettingsClick: () -> Unit
 ) {
@@ -182,6 +186,14 @@ fun GamesCatalogContent(
                     }
                 }
 
+                uiState.errorMessage != null -> {
+                    ErrorGamesState(
+                        message = uiState.errorMessage,
+                        onRetry = onRetry,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+
                 uiState.games.isEmpty() -> {
                     EmptyGamesState(
                         selectedGenre = uiState.selectedGenre,
@@ -208,6 +220,37 @@ fun GamesCatalogContent(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+fun ErrorGamesState(
+    message: String,
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier.padding(32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Text(
+            text = "Помилка завантаження",
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.error
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = message,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center
+        )
+        Spacer(modifier = Modifier.height(16.dp))
+        Button(onClick = onRetry) {
+            Text(text = "Спробувати ще")
         }
     }
 }
