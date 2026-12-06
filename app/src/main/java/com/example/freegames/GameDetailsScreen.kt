@@ -1,7 +1,8 @@
 package com.example.freegames
 
-import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,6 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -30,11 +32,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -42,6 +41,7 @@ import androidx.compose.ui.unit.dp
 fun GameDetailsScreen(
     game: Game?,
     gameId: Int,
+    isLoading: Boolean,
     onBackClick: () -> Unit
 ) {
     Scaffold(
@@ -50,7 +50,11 @@ fun GameDetailsScreen(
             TopAppBar(
                 title = {
                     Text(
-                        text = game?.title ?: "Гра не знайдена",
+                        text = when {
+                            isLoading -> "Завантаження..."
+                            game != null -> game.title
+                            else -> "Гра не знайдена"
+                        },
                         fontWeight = FontWeight.Bold
                     )
                 },
@@ -69,108 +73,134 @@ fun GameDetailsScreen(
             )
         }
     ) { innerPadding ->
-        if (game == null) {
-            GameNotFoundState(
-                gameId = gameId,
-                onBackClick = onBackClick,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-            )
-        } else {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-                    .verticalScroll(rememberScrollState())
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                Image(
-                    painter = painterResource(id = game.thumbnailRes),
-                    contentDescription = game.title,
-                    contentScale = ContentScale.Crop,
+        when {
+            isLoading -> {
+                Box(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .height(220.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                )
-
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                        .fillMaxSize()
+                        .padding(innerPadding),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = MaterialTheme.colorScheme.primaryContainer
-                    ) {
-                        Text(
-                            text = game.genre,
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                        )
-                    }
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = MaterialTheme.colorScheme.secondaryContainer
-                    ) {
-                        Text(
-                            text = game.platform,
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                        )
-                    }
+                    CircularProgressIndicator()
                 }
+            }
 
-                Text(
-                    text = "Про гру",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
+            game == null -> {
+                GameNotFoundState(
+                    gameId = gameId,
+                    onBackClick = onBackClick,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding)
                 )
-                Text(
-                    text = game.description,
-                    style = MaterialTheme.typography.bodyLarge
-                )
+            }
 
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+            else -> {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding)
+                        .verticalScroll(rememberScrollState())
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(160.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant),
+                        contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "Інформація",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
+                            text = game.title,
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(16.dp)
                         )
-                        DetailRow(label = "Розробник", value = game.developer)
-                        DetailRow(label = "Видавець", value = game.publisher)
-                        DetailRow(label = "Дата виходу", value = game.release_date)
-                        DetailRow(label = "Сторінка", value = game.game_url)
                     }
-                }
 
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = "Мінімальні системні вимоги",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-                        HorizontalDivider()
-                        DetailRow(label = "ОС", value = game.minimum_system_requirements.os)
-                        DetailRow(label = "Процесор", value = game.minimum_system_requirements.processor)
-                        DetailRow(label = "ОЗП", value = game.minimum_system_requirements.memory)
-                        DetailRow(label = "Відеокарта", value = game.minimum_system_requirements.graphics)
-                        DetailRow(label = "Диск", value = game.minimum_system_requirements.storage)
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer
+                        ) {
+                            Text(
+                                text = game.genre,
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = MaterialTheme.colorScheme.secondaryContainer
+                        ) {
+                            Text(
+                                text = game.platform,
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
                     }
-                }
 
-                Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = "Про гру",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = game.description,
+                        style = MaterialTheme.typography.bodyLarge
+                    )
+
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = "Інформація",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            DetailRow(label = "Розробник", value = game.developer)
+                            DetailRow(label = "Видавець", value = game.publisher)
+                            DetailRow(label = "Дата виходу", value = game.releaseDate)
+                            DetailRow(label = "Сторінка", value = game.gameUrl)
+                        }
+                    }
+
+                    val req = game.minimumSystemRequirements
+                    if (req != null) {
+                        Card(modifier = Modifier.fillMaxWidth()) {
+                            Column(
+                                modifier = Modifier.padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    text = "Мінімальні системні вимоги",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                HorizontalDivider()
+                                DetailRow(label = "ОС", value = req.os)
+                                DetailRow(label = "Процесор", value = req.processor)
+                                DetailRow(label = "ОЗП", value = req.memory)
+                                DetailRow(label = "Відеокарта", value = req.graphics)
+                                DetailRow(label = "Диск", value = req.storage)
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(8.dp))
+                }
             }
         }
     }
@@ -213,7 +243,7 @@ private fun GameNotFoundState(
         )
         Spacer(modifier = Modifier.height(8.dp))
         Text(
-            text = "Гру з id = $gameId не знайдено в каталозі.",
+            text = "Гру з id = $gameId не знайдено.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
@@ -222,17 +252,5 @@ private fun GameNotFoundState(
         Button(onClick = onBackClick) {
             Text(text = "Повернутися до каталогу")
         }
-    }
-}
-
-@Preview(showBackground = true)
-@Composable
-fun GameDetailsPreview() {
-    MaterialTheme {
-        GameDetailsScreen(
-            game = sampleGames.first(),
-            gameId = 1,
-            onBackClick = {}
-        )
     }
 }
